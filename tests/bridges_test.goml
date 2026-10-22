@@ -1,0 +1,66 @@
+package tests;
+
+use ecosystem::graph::{Graph, NodeId, EdgeId, bridges, ErrorKind};
+use std::testing;
+
+fn reachable_without(graph: Graph[(), ()], from: NodeId, to: NodeId, skip: EdgeId) -> bool {
+    let seen: HashMap[NodeId, bool] = HashMap::new();
+    let pending = Vec::from_array([from]);
+    seen.set(from, true);
+    while let Some(node) = pending.pop() {
+        if node == to {
+            return true
+        }
+        for neighbor in testing::expect_ok(graph.neighbors(node), "neighbors") {
+            if neighbor.edge != skip && !seen.contains(neighbor.node) {
+                seen.set(neighbor.node, true);
+                pending.push(neighbor.node);
+            }
+        }
+    }
+    false
+}
+
+#[test]
+fn bridges_match_edge_removal_oracle_for_small_multigraphs() -> () {
+    for mask in 0..512 {
+        let graph: Graph[(), ()] = Graph::new(false);
+        let nodes = Vec::from_array([graph.add_node(()), graph.add_node(()), graph.add_node(())]);
+        let pairs = Vec::from_array(
+            [(0, 0), (1, 1), (2, 2), (0, 1), (0, 1), (1, 2), (1, 2), (0, 2), (0, 2)],
+        );
+        for i in 0..pairs.len() {
+            if mask & (1 << i) != 0 {
+                testing::assert_ok(graph.add_edge(nodes[pairs[i].0], nodes[pairs[i].1], ()));
+            }
+        }
+        let expected = Vec::new();
+        for edge in graph.edges() {
+            if !reachable_without(graph, edge.from, edge.to, edge.id) {
+                expected.push(edge.id);
+            }
+        }
+        testing::assert(testing::expect_ok(bridges(graph), "bridges") == expected);
+    }
+}
+
+#[test]
+fn bridges_handle_deletions_directed_input_and_deep_chains() -> () {
+    let directed: Graph[(), ()] = Graph::new(true);
+    testing::assert_eq(
+        testing::expect_err(bridges(directed), "directed").kind,
+        ErrorKind::RequiresUndirected,
+    );
+    let graph: Graph[(), ()] = Graph::new(false);
+    testing::assert(testing::expect_ok(bridges(graph), "empty").is_empty());
+    let mut previous = graph.add_node(());
+    let edges = Vec::new();
+    for _ in 0..10000 {
+        let next = graph.add_node(());
+        edges.push(testing::expect_ok(graph.add_edge(previous, next, ()), "edge"));
+        previous = next;
+    }
+    testing::assert(testing::expect_ok(bridges(graph), "deep") == edges);
+    testing::assert_ok(graph.remove_edge(edges[5000]));
+    testing::assert_eq(testing::expect_ok(bridges(graph), "deleted").len(), 9999);
+}

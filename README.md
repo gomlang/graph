@@ -161,3 +161,9 @@ modified. This iterative algorithm uses O(S + E + V log V) time and O(V + E) add
 storage (including returned nodes and temporary adjacency lists), where S counts
 retained node slots, V live nodes and E live edges. It has no recursive call depth. The existing
 `topological_sort` retains its FIFO ordering.
+
+`bridges(graph)` returns bridge `EdgeId`s in retained edge-slot order for an
+undirected multigraph. Parallel edges and self-loops are never bridges. Directed
+input returns `RequiresUndirected`. The iterative DFS avoids call-stack limits;
+time is O(retained node slots + retained edge slots + live adjacency entries),
+with O(live nodes + live edges) auxiliary storage. Deleted IDs remain absent.
